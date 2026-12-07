@@ -36,14 +36,15 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.weather_android_app.drawCloud
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun WeatherScreen() {
 
     var city by rememberSaveable { mutableStateOf("") }
-    var selectedCity by rememberSaveable { mutableStateOf("") }
 
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
     Box(
@@ -144,8 +145,20 @@ fun WeatherScreen() {
                     // Przycisk sprawdzania pogody
                     Button(
                         onClick = {
-                            selectedCity = city.trim()
+
                             focusManager.clearFocus()
+
+                            val intent = Intent(
+                                context,
+                                WeatherDetailsActivity::class.java
+                            )
+
+                            intent.putExtra(
+                                WeatherDetailsActivity.EXTRA_CITY,
+                                city.trim()
+                            )
+
+                            context.startActivity(intent)
                         },
                         enabled = city.isNotBlank(),
                         modifier = Modifier
@@ -161,17 +174,6 @@ fun WeatherScreen() {
                             text = "Sprawdź pogodę",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    if (selectedCity.isNotEmpty()) {
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Text(
-                            text = "Wybrane miasto: $selectedCity",
-                            color = Color(0xFF1565C0),
-                            fontSize = 16.sp
                         )
                     }
                 }
