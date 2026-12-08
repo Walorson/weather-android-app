@@ -38,11 +38,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 fun WeatherScreen() {
 
     var city by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    val weatherLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+
+        if (result.resultCode == Activity.RESULT_OK) {
+
+            val invalidCity = result.data?.getStringExtra(
+                WeatherDetailsActivity.EXTRA_CITY_NOT_FOUND
+            )
+
+            if (invalidCity != null) {
+                errorMessage = "Nie znaleziono miasta $invalidCity"
+            }
+        }
+    }
 
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -125,26 +147,51 @@ fun WeatherScreen() {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Pole do wpisania miasta
+
                     OutlinedTextField(
                         value = city,
-                        onValueChange = { city = it },
+
+                        onValueChange = {
+                            city = it
+                            errorMessage = null
+                        },
+
                         placeholder = {
                             Text("Wpisz nazwę miasta")
                         },
+
+                        isError = errorMessage != null,
+
+                        supportingText = {
+                            errorMessage?.let { message ->
+                                Text(
+                                    text = message,
+                                    color = Color(0xFFB3261E),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        },
+
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF1976D2),
-                            unfocusedBorderColor = Color(0xFF90CAF9)
+                            unfocusedBorderColor = Color(0xFF90CAF9),
+                            errorBorderColor = Color(0xFFB3261E),
+                            errorSupportingTextColor = Color(0xFFB3261E)
                         )
                     )
+
 
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Przycisk sprawdzania pogody
                     Button(
                         onClick = {
+
+                            errorMessage = null
 
                             focusManager.clearFocus()
 
@@ -158,7 +205,7 @@ fun WeatherScreen() {
                                 city.trim()
                             )
 
-                            context.startActivity(intent)
+                            weatherLauncher.launch(intent)
                         },
                         enabled = city.isNotBlank(),
                         modifier = Modifier

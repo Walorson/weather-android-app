@@ -9,7 +9,10 @@ import java.net.URL
 import java.net.URLEncoder
 import java.io.IOException
 
-class WeatherApiException(message: String) : IOException(message)
+class WeatherApiException(
+    message: String,
+    val responseCode: Int
+) : IOException(message)
 
 object WeatherApi {
 
@@ -29,17 +32,14 @@ object WeatherApi {
                         "&lang=pl"
             )
 
-            val connection =
-                url.openConnection() as HttpURLConnection
+            val connection = url.openConnection() as HttpURLConnection
 
             try {
 
                 connection.requestMethod = "GET"
 
-                // Maksymalny czas oczekiwania na połączenie
                 connection.connectTimeout = 10000
 
-                // Maksymalny czas oczekiwania na dane
                 connection.readTimeout = 10000
 
                 connection.setRequestProperty(
@@ -61,7 +61,7 @@ object WeatherApi {
                         else -> "Błąd serwera: HTTP $responseCode"
                     }
 
-                    throw WeatherApiException(errorMessage)
+                    throw WeatherApiException(errorMessage, responseCode)
                 }
 
                 // Odczyt odpowiedzi serwera

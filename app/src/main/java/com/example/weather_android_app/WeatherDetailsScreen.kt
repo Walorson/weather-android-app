@@ -22,7 +22,10 @@ import java.net.SocketTimeoutException
 import kotlin.math.roundToInt
 
 @Composable
-fun WeatherDetailsScreen(city: String) {
+fun WeatherDetailsScreen(
+    city: String,
+    onCityNotFound: (String) -> Unit
+) {
 
     // Dane pogodowe
     var weatherData by remember(city) {
@@ -57,8 +60,14 @@ fun WeatherDetailsScreen(city: String) {
 
         } catch (e: WeatherApiException) {
 
-            errorMessage = e.message
+            if (e.responseCode == 404) {
 
+                onCityNotFound(city)
+
+            } else {
+
+                errorMessage = e.message
+            }
         } catch (e: SocketTimeoutException) {
 
             errorMessage = "Przekroczono czas oczekiwania."
