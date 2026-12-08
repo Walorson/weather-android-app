@@ -1,17 +1,13 @@
+
 package com.example.weather_android_app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -20,9 +16,66 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONException
+import java.io.IOException
+import java.net.SocketTimeoutException
+import kotlin.math.roundToInt
 
 @Composable
 fun WeatherDetailsScreen(city: String) {
+
+    // Dane pogodowe
+    var weatherData by remember(city) {
+        mutableStateOf<WeatherData?>(null)
+    }
+
+    // Stan ładowania
+    var isLoading by remember(city) {
+        mutableStateOf(true)
+    }
+
+    // Komunikat błędu
+    var errorMessage by remember(city) {
+        mutableStateOf<String?>(null)
+    }
+
+    // Licznik ponowienia zapytania
+    var retryCount by remember(city) {
+        mutableIntStateOf(0)
+    }
+
+    // Uruchomienie korutyny
+    LaunchedEffect(city, retryCount) {
+
+        isLoading = true
+        errorMessage = null
+        weatherData = null
+
+        try {
+
+            weatherData = WeatherApi.getWeather(city)
+
+        } catch (e: WeatherApiException) {
+
+            errorMessage = e.message
+
+        } catch (e: SocketTimeoutException) {
+
+            errorMessage = "Przekroczono czas oczekiwania."
+
+        } catch (e: IOException) {
+
+            errorMessage = "Sprawdź połączenie z Internetem."
+
+        } catch (e: JSONException) {
+
+            errorMessage = "Nie udało się odczytać danych pogodowych."
+
+        } finally {
+
+            isLoading = false
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -38,7 +91,7 @@ fun WeatherDetailsScreen(city: String) {
             )
     ) {
 
-        // Istniejące animowane chmury
+        // Nasze animowane chmury
         AnimatedClouds(
             modifier = Modifier.matchParentSize()
         )
@@ -48,7 +101,10 @@ fun WeatherDetailsScreen(city: String) {
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = 24.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -56,7 +112,7 @@ fun WeatherDetailsScreen(city: String) {
 
             // Nazwa miasta
             Text(
-                text = city,
+                text = weatherData?.city ?: city,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF124477),
@@ -65,57 +121,129 @@ fun WeatherDetailsScreen(city: String) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Warunek pogodowy
-            Text(
-                text = "Zachmurzenie małe",
-                fontSize = 20.sp,
-                color = Color(0xFF1565C0),
-                textAlign = TextAlign.Center
-            )
+            when {
 
-            Spacer(modifier = Modifier.height(8.dp))
+                // STAN ŁADOWANIA
 
-            // Aktualna temperatura
-            Text(
-                text = "21°C",
-                fontSize = 76.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF124477)
-            )
+                isLoading -> {
 
-            Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(60.dp))
 
-            // Bloczek - temperatura odczuwalna
-            WeatherCloudCard(
-                title = "Odczuwalna",
-                value = "19°C"
-            )
+                    CircularProgressIndicator(
+                        color = Color(0xFF1976D2),
+                        modifier = Modifier.size(48.dp)
+                    )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-            // Bloczek - wilgotność
-            WeatherCloudCard(
-                title = "Wilgotność",
-                value = "65%"
-            )
+                    Text(
+                        text = "Pobieranie pogody...",
+                        fontSize = 18.sp,
+                        color = Color(0xFF124477)
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                // STAN BŁĘDU
 
-            // Bloczek - ciśnienie
-            WeatherCloudCard(
-                title = "Ciśnienie",
-                value = "1015 hPa"
-            )
+                errorMessage != null -> {
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(30.dp))
 
-            // Bloczek - wiatr
-            WeatherCloudCard(
-                title = "Wiatr",
-                value = "12 km/h"
-            )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        )
+                    ) {
 
-            Spacer(modifier = Modifier.height(16.dp))
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+
+                            Text(
+                                text = errorMessage.orEmpty(),
+                                color = Color(0xFF124477),
+                                fontSize = 18.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(
+                                modifier = Modifier.height(20.dp)
+                            )
+
+                            Button(
+                                onClick = {
+                                    retryCount++
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF1976D2)
+                                ),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("Spróbuj ponownie")
+                            }
+                        }
+                    }
+                }
+
+                // POPRAWNIE POBRANE DANE
+
+                else -> {
+
+                    weatherData?.let { weather ->
+
+                        // Warunek pogodowy
+                        Text(
+                            text = weather.description,
+                            fontSize = 20.sp,
+                            color = Color(0xFF1565C0),
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Temperatura
+                        Text(
+                            text = "${weather.temperature.roundToInt()}°C",
+                            fontSize = 76.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF124477)
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        WeatherCloudCard(
+                            title = "Odczuwalna",
+                            value = "${weather.feelsLike.roundToInt()}°C"
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        WeatherCloudCard(
+                            title = "Wilgotność",
+                            value = "${weather.humidity}%"
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        WeatherCloudCard(
+                            title = "Ciśnienie",
+                            value = "${weather.pressure} hPa"
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        WeatherCloudCard(
+                            title = "Wiatr",
+                            value = "${weather.windSpeed.roundToInt()} km/h"
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                }
+            }
         }
     }
 }

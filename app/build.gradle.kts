@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localProperties = Properties().apply {
+    rootProject.file("local.properties")
+        .inputStream().use { load(it) }
+}
+
+val openWeatherApiKey = localProperties
+    .getProperty("OPENWEATHER_API_KEY")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: error("Brak OPENWEATHER_API_KEY w local.properties")
 
 android {
     namespace = "com.example.weather_android_app"
@@ -17,6 +30,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField(
+            "String",
+            "OPENWEATHER_API_KEY",
+            "\"$openWeatherApiKey\""
+        )
     }
 
     buildTypes {
@@ -33,6 +52,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
