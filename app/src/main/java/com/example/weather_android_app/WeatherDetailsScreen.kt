@@ -20,13 +20,14 @@ import org.json.JSONException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun WeatherDetailsScreen(
     city: String,
     onCityNotFound: (String) -> Unit
 ) {
-
+    val context = LocalContext.current
     // Dane pogodowe
     var weatherData by remember(city) {
         mutableStateOf<WeatherData?>(null)
@@ -55,9 +56,9 @@ fun WeatherDetailsScreen(
         weatherData = null
 
         try {
-
             weatherData = WeatherApi.getWeather(city)
 
+            WeatherPreferences.saveCity(context, city.trim())
         } catch (e: WeatherApiException) {
 
             if (e.responseCode == 404) {

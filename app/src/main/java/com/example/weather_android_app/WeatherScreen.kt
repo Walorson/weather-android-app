@@ -45,7 +45,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 @Composable
 fun WeatherScreen() {
 
-    var city by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    var city by rememberSaveable {
+        mutableStateOf(
+            WeatherPreferences.getLastCity(context)
+        )
+    }
     var errorMessage by rememberSaveable {
         mutableStateOf<String?>(null)
     }
@@ -66,7 +71,6 @@ fun WeatherScreen() {
         }
     }
 
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
     Box(
