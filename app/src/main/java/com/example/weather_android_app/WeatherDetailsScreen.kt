@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.json.JSONException
+import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.math.roundToInt
@@ -49,6 +49,7 @@ fun WeatherDetailsScreen(
     }
 
     // Uruchomienie korutyny
+
     LaunchedEffect(city, retryCount) {
 
         isLoading = true
@@ -56,19 +57,28 @@ fun WeatherDetailsScreen(
         weatherData = null
 
         try {
+
+            // Pobranie pogody
             weatherData = WeatherApi.getWeather(city)
 
-            WeatherPreferences.saveCity(context, city.trim())
+            // Zapis ostatniego poprawnego miasta
+            WeatherPreferences.saveCity(
+                context,
+                city.trim()
+            )
+
         } catch (e: WeatherApiException) {
 
             if (e.responseCode == 404) {
 
+                // Powrót do MainActivity
                 onCityNotFound(city)
 
             } else {
 
                 errorMessage = e.message
             }
+
         } catch (e: SocketTimeoutException) {
 
             errorMessage = "Przekroczono czas oczekiwania."
@@ -77,7 +87,7 @@ fun WeatherDetailsScreen(
 
             errorMessage = "Sprawdź połączenie z Internetem."
 
-        } catch (e: JSONException) {
+        } catch (e: SerializationException) {
 
             errorMessage = "Nie udało się odczytać danych pogodowych."
 
