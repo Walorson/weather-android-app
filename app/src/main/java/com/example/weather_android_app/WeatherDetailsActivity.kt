@@ -1,13 +1,20 @@
 
 package com.example.weather_android_app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
-import android.content.Intent
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class WeatherDetailsActivity : ComponentActivity() {
 
@@ -21,30 +28,80 @@ class WeatherDetailsActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-        // Odebranie nazwy miasta z Intent
+        // Odebranie miasta z Intent
         val city = intent.getStringExtra(EXTRA_CITY)
             .orEmpty()
-            .ifBlank { "Nieznane miasto" }
+            .trim()
+
+        // Kontekst aplikacji, a nie aktywności
+        val appContext = applicationContext
+
+        // Fabryka ViewModel
+        val factory = viewModelFactory {
+
+            initializer {
+
+                WeatherViewModel(
+                    city = city,
+                    saveCity = { validCity ->
+
+                        WeatherPreferences.saveCity(
+                            appContext,
+                            validCity
+                        )
+                    }
+                )
+            }
+        }
+
+        // Utworzenie lub odzyskanie istniejącego ViewModel
+        val viewModel = ViewModelProvider(
+            this,
+            factory
+        )[WeatherViewModel::class.java]
 
         setContent {
+
             MaterialTheme(
                 colorScheme = lightColorScheme(
                     primary = Color(0xFF1976D2),
                     surface = Color.White
                 )
             ) {
-                WeatherDetailsScreen(
-                    city = city,
-                    onCityNotFound = { invalidCity ->
+
+                // Obserwowanie stanu ViewModel
+                val uiState by viewModel.uiState
+                    .collectAsStateWithLifecycle()
+
+                // Obsługa powrotu przy błędzie 404
+                LaunchedEffect(uiState) {
+
+                    val state = uiState
+
+                    if (state is WeatherUiState.CityNotFound) {
 
                         val resultIntent = Intent().apply {
-                            putExtra(EXTRA_CITY_NOT_FOUND, invalidCity)
+
+                            putExtra(
+                                EXTRA_CITY_NOT_FOUND,
+                                state.city
+                            )
                         }
 
-                        setResult(RESULT_OK, resultIntent)
+                        setResult(
+                            RESULT_OK,
+                            resultIntent
+                        )
 
                         finish()
                     }
+                }
+
+                // Wyświetlanie interfejsu
+                WeatherDetailsScreen(
+                    city = city,
+                    uiState = uiState,
+                    onRetry = viewModel::retry
                 )
             }
         }
