@@ -101,7 +101,8 @@ class WeatherDetailsActivity : ComponentActivity() {
                 WeatherDetailsScreen(
                     city = city,
                     uiState = uiState,
-                    onRetry = viewModel::retry
+                    onRetry = viewModel::retry,
+                    onRefresh = viewModel::refresh
                 )
             }
         }

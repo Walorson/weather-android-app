@@ -16,79 +16,134 @@ class WeatherViewModel(
     private val saveCity: (String) -> Unit
 ) : ViewModel() {
 
-    // Wewnętrzny, modyfikowalny stan ekranu
     private val _uiState =
         MutableStateFlow<WeatherUiState>(
             WeatherUiState.Loading
         )
 
-    // Publiczny stan tylko do odczytu
     val uiState: StateFlow<WeatherUiState> =
         _uiState.asStateFlow()
 
-    // Wykonuje się przy utworzeniu ViewModel
     init {
         loadWeather()
     }
 
-    private fun loadWeather() {
+    private fun loadWeather(
+        previousState: WeatherUiState.Success? = null
+    ) {
 
-        _uiState.value = WeatherUiState.Loading
+        // Pierwsze pobranie danych
+        if (previousState == null) {
+
+            _uiState.value = WeatherUiState.Loading
+
+        } else {
+
+            // Odświeżanie bez usuwania danych
+            _uiState.value = previousState.copy(
+                isRefreshing = true,
+                refreshError = null
+            )
+        }
 
         viewModelScope.launch {
 
             try {
 
-                // Pobranie danych pogodowych
+                // Nowe zapytanie do API
                 val weather = WeatherApi.getWeather(city)
 
                 // Zapis ostatniego poprawnego miasta
                 saveCity(city.trim())
 
-                // Aktualizacja stanu ekranu
-                _uiState.value =
-                    WeatherUiState.Success(weather)
+                // Zapis nowych danych i czasu aktualizacji
+                _uiState.value = WeatherUiState.Success(
+                    weather = weather,
+                    updatedAtMillis = System.currentTimeMillis(),
+                    isRefreshing = false,
+                    refreshError = null
+                )
 
             } catch (e: WeatherApiException) {
 
-                if (e.responseCode == 404) {
+                if (e.responseCode == 404 &&
+                    previousState == null
+                ) {
 
                     _uiState.value =
                         WeatherUiState.CityNotFound(city)
 
                 } else {
 
-                    _uiState.value =
-                        WeatherUiState.Error(
-                            e.message ?: "Błąd serwera."
-                        )
+                    handleError(
+                        e.message ?: "Błąd serwera.",
+                        previousState
+                    )
                 }
 
             } catch (e: SocketTimeoutException) {
 
-                _uiState.value =
-                    WeatherUiState.Error(
-                        "Przekroczono czas oczekiwania."
-                    )
+                handleError(
+                    "Przekroczono czas oczekiwania.",
+                    previousState
+                )
 
             } catch (e: IOException) {
 
-                _uiState.value =
-                    WeatherUiState.Error(
-                        "Sprawdź połączenie z Internetem."
-                    )
+                handleError(
+                    "Sprawdź połączenie z Internetem.",
+                    previousState
+                )
 
             } catch (e: SerializationException) {
 
-                _uiState.value =
-                    WeatherUiState.Error(
-                        "Nie udało się odczytać danych pogodowych."
-                    )
+                handleError(
+                    "Nie udało się odczytać danych pogodowych.",
+                    previousState
+                )
             }
         }
     }
 
-    // Ponowienie zapytania po wystąpieniu błędu
+    // Obsługa nieudanego zapytania
+    private fun handleError(
+        message: String,
+        previousState: WeatherUiState.Success?
+    ) {
+
+        if (previousState != null) {
+
+            // Zachowanie poprzednich danych
+            _uiState.value = previousState.copy(
+                isRefreshing = false,
+                refreshError = "Nie udało się odświeżyć pogody. $message"
+            )
+
+        } else {
+
+            // Brak wcześniejszych danych
+            _uiState.value = WeatherUiState.Error(
+                message = message
+            )
+        }
+    }
+
+    // Odświeżenie pogody gestem
+    fun refresh() {
+
+        val currentState = _uiState.value
+
+        if (currentState is WeatherUiState.Success &&
+            !currentState.isRefreshing
+        ) {
+
+            loadWeather(
+                previousState = currentState
+            )
+        }
+    }
+
+    // Ponowienie pierwszego zapytania
     fun retry() {
 
         if (_uiState.value is WeatherUiState.Error) {
