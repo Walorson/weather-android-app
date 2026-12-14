@@ -23,6 +23,8 @@ class WeatherDetailsActivity : ComponentActivity() {
         const val EXTRA_CITY_NOT_FOUND = "city_not_found"
     }
 
+    private lateinit var viewModel: WeatherViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -55,7 +57,7 @@ class WeatherDetailsActivity : ComponentActivity() {
         }
 
         // Utworzenie lub odzyskanie istniejącego ViewModel
-        val viewModel = ViewModelProvider(
+        viewModel = ViewModelProvider(
             this,
             factory
         )[WeatherViewModel::class.java]
@@ -106,5 +108,18 @@ class WeatherDetailsActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+
+        viewModel.setScreenVisible(true)
+    }
+
+    override fun onStop() {
+
+        viewModel.setScreenVisible(false)
+
+        super.onStop()
     }
 }
