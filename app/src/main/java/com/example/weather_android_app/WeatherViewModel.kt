@@ -10,12 +10,17 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.net.SocketTimeoutException
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 
 class WeatherViewModel(
     private val city: String,
     private val saveCity: (String) -> Unit
 ) : ViewModel() {
 
+    companion object {
+        private const val MIN_REFRESH_DURATION = 1000L
+    }
     private val _uiState =
         MutableStateFlow<WeatherUiState>(
             WeatherUiState.Loading
@@ -51,7 +56,9 @@ class WeatherViewModel(
             try {
 
                 // Nowe zapytanie do API
-                val weather = WeatherApi.getWeather(city)
+                val weather = fetchWeather(
+                    isRefreshing = previousState != null
+                )
 
                 // Zapis ostatniego poprawnego miasta
                 saveCity(city.trim())
@@ -148,6 +155,33 @@ class WeatherViewModel(
 
         if (_uiState.value is WeatherUiState.Error) {
             loadWeather()
+        }
+    }
+
+    private suspend fun fetchWeather(
+        isRefreshing: Boolean
+    ): WeatherData {
+
+        val startTime = SystemClock.elapsedRealtime()
+
+        try {
+
+            return WeatherApi.getWeather(city)
+
+        } finally {
+
+            if (isRefreshing) {
+
+                val elapsedTime =
+                    SystemClock.elapsedRealtime() - startTime
+
+                val remainingTime =
+                    MIN_REFRESH_DURATION - elapsedTime
+
+                if (remainingTime > 0) {
+                    delay(remainingTime)
+                }
+            }
         }
     }
 }
