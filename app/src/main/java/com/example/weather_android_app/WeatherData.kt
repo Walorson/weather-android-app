@@ -7,5 +7,6 @@ data class WeatherData(
     val feelsLike: Double,
     val humidity: Int,
     val pressure: Int,
-    val windSpeed: Double
+    val windSpeed: Double,
+    val icon: String
 )

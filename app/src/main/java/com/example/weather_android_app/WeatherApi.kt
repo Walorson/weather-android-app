@@ -72,7 +72,9 @@ object WeatherApi {
 
                 pressure = body.main.pressure,
 
-                windSpeed = body.wind.speed * 3.6
+                windSpeed = body.wind.speed * 3.6,
+
+                icon = condition.icon
             )
         }
 }

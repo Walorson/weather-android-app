@@ -141,12 +141,27 @@ fun WeatherDetailsScreen(
                             modifier = Modifier.height(8.dp)
                         )
 
-                        Text(
-                            text = "${weather.temperature.roundToInt()}°C",
-                            fontSize = 76.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF124477)
-                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            WeatherIcon(
+                                icon = weather.icon,
+                                description = weather.description
+                            )
+
+                            Spacer(modifier = Modifier.width(4.dp))
+
+                            Text(
+                                text = "${weather.temperature.roundToInt()}°C",
+                                fontSize = 76.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF124477)
+                            )
+                        }
 
                         Spacer(
                             modifier = Modifier.height(4.dp)
