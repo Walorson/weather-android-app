@@ -1,7 +1,6 @@
 
 package com.example.weather_android_app
 
-import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -12,11 +11,6 @@ object RetrofitClient {
 
     private const val BASE_URL =
         "https://api.openweathermap.org/"
-
-    // Konfiguracja kotlinx.serialization
-    private val json = Json {
-        ignoreUnknownKeys = true
-    }
 
     // Konfiguracja klienta HTTP
     private val httpClient = OkHttpClient.Builder()
@@ -31,7 +25,7 @@ object RetrofitClient {
             .baseUrl(BASE_URL)
             .client(httpClient)
             .addConverterFactory(
-                json.asConverterFactory(
+                WeatherJson.instance.asConverterFactory(
                     "application/json".toMediaType()
                 )
             )
