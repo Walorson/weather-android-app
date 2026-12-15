@@ -27,13 +27,17 @@ import kotlin.math.roundToInt
 fun WeatherDetailsScreen(
     city: String,
     uiState: WeatherUiState,
+    isOnline: Boolean,
     onRetry: () -> Unit,
     onRefresh: () -> Unit
 ) {
 
-    val isRefreshing =
-        (uiState as? WeatherUiState.Success)
-            ?.isRefreshing ?: false
+    val isRefreshing = isOnline &&
+            (uiState as? WeatherUiState.Success)
+                ?.isRefreshing == true
+
+    val canRefresh = isOnline &&
+            uiState is WeatherUiState.Success
 
     Box(
         modifier = Modifier
@@ -56,12 +60,15 @@ fun WeatherDetailsScreen(
 
         // Obsługa gestu odświeżania
         PullToRefreshBox(
+
             isRefreshing = isRefreshing,
+
             onRefresh = {
-                if (uiState is WeatherUiState.Success) {
+                if (canRefresh) {
                     onRefresh()
                 }
             },
+
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
@@ -80,6 +87,16 @@ fun WeatherDetailsScreen(
             ) {
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (!isOnline) {
+
+                    OfflineBanner(
+                        hasWeatherData =
+                            uiState is WeatherUiState.Success
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
 
                 // Nazwa miasta
                 Text(
@@ -104,25 +121,34 @@ fun WeatherDetailsScreen(
 
                     WeatherUiState.Loading -> {
 
-                        Spacer(
-                            modifier = Modifier.height(60.dp)
-                        )
+                        Spacer(modifier = Modifier.height(60.dp))
 
-                        CircularProgressIndicator(
-                            color = Color(0xFF1976D2),
-                            modifier = Modifier.size(48.dp)
-                        )
+                        if (isOnline) {
 
-                        Spacer(
-                            modifier = Modifier.height(24.dp)
-                        )
+                            CircularProgressIndicator(
+                                color = Color(0xFF1976D2),
+                                modifier = Modifier.size(48.dp)
+                            )
 
-                        Text(
-                            text = "Pobieranie pogody...",
-                            fontSize = 18.sp,
-                            color = Color(0xFF124477)
-                        )
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            Text(
+                                text = "Pobieranie pogody...",
+                                fontSize = 18.sp,
+                                color = Color(0xFF124477)
+                            )
+
+                        } else {
+
+                            Text(
+                                text = "Pogoda zostanie pobrana automatycznie po odzyskaniu połączenia.",
+                                fontSize = 16.sp,
+                                color = Color(0xFF124477),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
+
 
                     // POBRANA POGODA
 
@@ -180,7 +206,7 @@ fun WeatherDetailsScreen(
                         )
 
                         // Błąd odświeżania
-                        uiState.refreshError?.let { message ->
+                        uiState.refreshError?.takeIf { isOnline }?.let { message ->
 
                             Spacer(
                                 modifier = Modifier.height(12.dp)
@@ -270,6 +296,7 @@ fun WeatherDetailsScreen(
 
                                 Button(
                                     onClick = onRetry,
+                                    enabled = isOnline,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF1976D2)
                                     ),

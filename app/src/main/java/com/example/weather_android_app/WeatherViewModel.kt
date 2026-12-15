@@ -2,6 +2,7 @@
 package com.example.weather_android_app
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,7 +22,8 @@ import java.net.SocketTimeoutException
 
 class WeatherViewModel(
     private val city: String,
-    private val saveCity: (String) -> Unit
+    private val saveCity: (String) -> Unit,
+    private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
     companion object {
@@ -41,6 +43,11 @@ class WeatherViewModel(
     val uiState: StateFlow<WeatherUiState> =
         _uiState.asStateFlow()
 
+    private val _isOnline = MutableStateFlow(false)
+
+    val isOnline: StateFlow<Boolean> =
+        _isOnline.asStateFlow()
+
     // Czy ekran pogodowy jest widoczny?
     private var isScreenVisible = false
 
@@ -51,14 +58,16 @@ class WeatherViewModel(
     private var countdownStartedAt: Long? = null
 
     // Czy użytkownik zażądał odświeżenia?
-    private var requestPending = false
+    private var requestPending = true
 
     // Sygnał wybudzający główną korutynę
     private val wakeUp = Channel<Unit>(Channel.CONFLATED)
 
     init {
+        Log.d("WeatherAppNetwork", "Utworzono ViewModel")
 
-        // Jedna główna korutyna obsługująca ekran
+        networkMonitor.start(::onNetworkChanged)
+
         viewModelScope.launch {
             runWeatherLoop()
         }
@@ -66,19 +75,16 @@ class WeatherViewModel(
 
     // GŁÓWNA PĘTLA EKRANU
 
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun runWeatherLoop() {
-
-        // Pierwsze pobranie pogody
-        loadWeather()
 
         while (currentCoroutineContext().isActive) {
 
             val state = _uiState.value
 
-            // Jeżeli ekran jest w tle,
-            // czekamy na jego ponowne otwarcie
-            if (!isScreenVisible) {
+            // Ekran niewidoczny lub brak Internetu
+            if (!isScreenVisible || !_isOnline.value) {
 
                 pauseCountdown()
 
@@ -87,7 +93,7 @@ class WeatherViewModel(
                 continue
             }
 
-            // Ręczne odświeżenie lub ponowienie zapytania
+            // Oczekujące zapytanie
             if (requestPending) {
 
                 requestPending = false
@@ -95,10 +101,13 @@ class WeatherViewModel(
                 when (state) {
 
                     is WeatherUiState.Success -> {
+
                         loadWeather(state)
                     }
 
-                    is WeatherUiState.Error -> {
+                    is WeatherUiState.Error,
+                    WeatherUiState.Loading -> {
+
                         loadWeather()
                     }
 
@@ -108,7 +117,7 @@ class WeatherViewModel(
                 continue
             }
 
-            // Nie odliczamy, jeśli nie mamy danych
+            // Brak danych - nie uruchamiamy licznika
             if (state !is WeatherUiState.Success) {
 
                 pauseCountdown()
@@ -118,7 +127,7 @@ class WeatherViewModel(
                 continue
             }
 
-            // Rozpoczęcie lub wznowienie licznika
+            // Rozpoczęcie lub wznowienie odliczania
             if (countdownStartedAt == null) {
 
                 countdownStartedAt =
@@ -127,31 +136,28 @@ class WeatherViewModel(
 
             val remaining = getRemainingTime()
 
-            // Koniec odliczania
+            // Automatyczne odświeżenie
             if (remaining <= 0L) {
 
-                // Automatyczne odświeżenie
                 loadWeather(state)
 
                 continue
             }
 
-            // Oczekiwanie na:
-            // 1. Zmianę widoczności ekranu
-            // 2. Ręczne odświeżenie
-            // 3. Zakończenie odliczania
+            // Oczekiwanie na zdarzenie lub koniec licznika
             select<Unit> {
 
                 wakeUp.onReceive {
-                    // Ponownie sprawdzamy stan
+                    // Zmiana stanu aplikacji
                 }
 
                 onTimeout(remaining) {
-                    // Czas odświeżyć pogodę
+                    // Upłynął czas do odświeżenia
                 }
             }
         }
     }
+
 
     // OBSŁUGA LICZNIKA
 
@@ -204,6 +210,13 @@ class WeatherViewModel(
     private suspend fun loadWeather(
         previousState: WeatherUiState.Success? = null
     ) {
+
+        if (!networkMonitor.isConnected()) {
+
+            onNetworkChanged(false)
+
+            return
+        }
 
         // Podczas zapytania licznik nie odlicza
         resetCountdown()
@@ -332,6 +345,9 @@ class WeatherViewModel(
 
     fun refresh() {
 
+        // Blokada odświeżania bez Internetu
+        if (!_isOnline.value || !isScreenVisible) return
+
         val state = _uiState.value
 
         if (state is WeatherUiState.Success &&
@@ -345,9 +361,9 @@ class WeatherViewModel(
         }
     }
 
-    // PONOWIENIE PIERWSZEGO ZAPYTANIA
-
     fun retry() {
+
+        if (!_isOnline.value || !isScreenVisible) return
 
         if (_uiState.value is WeatherUiState.Error &&
             !requestPending
@@ -357,5 +373,45 @@ class WeatherViewModel(
 
             wakeUp.trySend(Unit)
         }
+    }
+
+    private fun onNetworkChanged(connected: Boolean) {
+        Log.d(
+            "WeatherAppNetwork",
+            "ViewModel otrzymał stan: $connected"
+        )
+        // Ignorowanie powtarzających się zdarzeń
+        if (_isOnline.value == connected) return
+
+        _isOnline.value = connected
+
+        if (!connected) {
+
+            // Utracono Internet
+            pauseCountdown()
+
+            requestPending = false
+
+        } else {
+
+            // Odzyskano Internet
+            // Zaplanuj automatyczne pobranie pogody
+            if (_uiState.value !is WeatherUiState.CityNotFound) {
+
+                requestPending = true
+            }
+        }
+
+        // Wybudzenie głównej korutyny
+        wakeUp.trySend(Unit)
+    }
+
+    override fun onCleared() {
+
+        networkMonitor.stop()
+
+        wakeUp.close()
+
+        super.onCleared()
     }
 }

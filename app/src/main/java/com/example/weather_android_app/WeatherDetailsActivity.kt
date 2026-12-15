@@ -39,19 +39,23 @@ class WeatherDetailsActivity : ComponentActivity() {
         val appContext = applicationContext
 
         // Fabryka ViewModel
+
         val factory = viewModelFactory {
 
             initializer {
 
                 WeatherViewModel(
                     city = city,
+
                     saveCity = { validCity ->
 
                         WeatherPreferences.saveCity(
                             appContext,
                             validCity
                         )
-                    }
+                    },
+
+                    networkMonitor = NetworkMonitor(appContext)
                 )
             }
         }
@@ -73,6 +77,9 @@ class WeatherDetailsActivity : ComponentActivity() {
 
                 // Obserwowanie stanu ViewModel
                 val uiState by viewModel.uiState
+                    .collectAsStateWithLifecycle()
+
+                val isOnline by viewModel.isOnline
                     .collectAsStateWithLifecycle()
 
                 // Obsługa powrotu przy błędzie 404
@@ -103,6 +110,7 @@ class WeatherDetailsActivity : ComponentActivity() {
                 WeatherDetailsScreen(
                     city = city,
                     uiState = uiState,
+                    isOnline = isOnline,
                     onRetry = viewModel::retry,
                     onRefresh = viewModel::refresh
                 )
