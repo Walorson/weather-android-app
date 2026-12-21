@@ -23,7 +23,9 @@ import java.net.SocketTimeoutException
 class WeatherViewModel(
     private val city: String,
     private val saveCity: (String) -> Unit,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val latitude: Double? = null,
+    private val longitude: Double? = null
 ) : ViewModel() {
 
     companion object {
@@ -35,6 +37,8 @@ class WeatherViewModel(
         private const val MIN_REFRESH_DURATION = 1000L
     }
 
+    private val useLocation =
+        latitude != null && longitude != null
     private val _uiState =
         MutableStateFlow<WeatherUiState>(
             WeatherUiState.Loading
@@ -239,7 +243,9 @@ class WeatherViewModel(
                 isRefreshing = previousState != null
             )
 
-            saveCity(city.trim())
+            if (!useLocation) {
+                saveCity(city.trim())
+            }
 
             _uiState.value = WeatherUiState.Success(
                 weather = weather,
@@ -250,8 +256,10 @@ class WeatherViewModel(
 
         } catch (e: WeatherApiException) {
 
-            if (e.responseCode == 404 &&
-                previousState == null
+            if (
+                e.responseCode == 404 &&
+                previousState == null &&
+                !useLocation
             ) {
 
                 _uiState.value =
@@ -298,7 +306,11 @@ class WeatherViewModel(
 
         try {
 
-            return WeatherApi.getWeather(city)
+            return WeatherApi.getWeather(
+                city = city,
+                latitude = latitude,
+                longitude = longitude
+            )
 
         } finally {
 

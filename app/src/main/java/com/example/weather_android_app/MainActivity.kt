@@ -23,7 +23,9 @@ class MainActivity : ComponentActivity() {
                     surface = Color.White
                 )
             ) {
-                WeatherScreen()
+                WeatherScreen(
+                    activity = this@MainActivity
+                )
             }
         }
     }

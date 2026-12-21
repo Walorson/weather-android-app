@@ -1,4 +1,3 @@
-
 package com.example.weather_android_app
 
 import retrofit2.Response
@@ -11,7 +10,7 @@ interface WeatherService {
     suspend fun getWeather(
 
         @Query("q")
-        city: String,
+        city: String? = null,
 
         @Query("appid")
         apiKey: String,
@@ -20,7 +19,13 @@ interface WeatherService {
         units: String = "metric",
 
         @Query("lang")
-        language: String = "pl"
+        language: String = "pl",
+
+        @Query("lat")
+        latitude: Double? = null,
+
+        @Query("lon")
+        longitude: Double? = null
 
     ): Response<WeatherResponse>
 }

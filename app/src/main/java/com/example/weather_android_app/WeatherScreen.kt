@@ -41,9 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.ComponentActivity
 
 @Composable
-fun WeatherScreen() {
+fun WeatherScreen(activity: ComponentActivity) {
 
     val context = LocalContext.current
     var city by rememberSaveable {
@@ -227,6 +228,35 @@ fun WeatherScreen() {
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    LocationWeatherButton(
+                        activity = activity,
+
+                        onLocationReceived = { latitude, longitude ->
+
+                            focusManager.clearFocus()
+
+                            val intent = Intent(
+                                activity,
+                                WeatherDetailsActivity::class.java
+                            ).apply {
+
+                                putExtra(
+                                    WeatherDetailsActivity.EXTRA_LATITUDE,
+                                    latitude
+                                )
+
+                                putExtra(
+                                    WeatherDetailsActivity.EXTRA_LONGITUDE,
+                                    longitude
+                                )
+                            }
+
+                            weatherLauncher.launch(intent)
+                        }
+                    )
                 }
             }
         }

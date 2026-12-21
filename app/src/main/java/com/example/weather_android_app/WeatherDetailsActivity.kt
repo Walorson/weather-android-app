@@ -19,8 +19,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 class WeatherDetailsActivity : ComponentActivity() {
 
     companion object {
+
         const val EXTRA_CITY = "city"
+
         const val EXTRA_CITY_NOT_FOUND = "city_not_found"
+
+        const val EXTRA_LATITUDE = "latitude"
+
+        const val EXTRA_LONGITUDE = "longitude"
     }
 
     private lateinit var viewModel: WeatherViewModel
@@ -34,6 +40,17 @@ class WeatherDetailsActivity : ComponentActivity() {
         val city = intent.getStringExtra(EXTRA_CITY)
             .orEmpty()
             .trim()
+            .ifBlank { "Moja lokalizacja" }
+
+        val latitude = intent.getDoubleExtra(
+            EXTRA_LATITUDE,
+            Double.NaN
+        ).takeIf { it.isFinite() && it in -90.0..90.0 }
+
+        val longitude = intent.getDoubleExtra(
+            EXTRA_LONGITUDE,
+            Double.NaN
+        ).takeIf { it.isFinite() && it in -180.0..180.0 }
 
         // Kontekst aplikacji, a nie aktywności
         val appContext = applicationContext
@@ -45,6 +62,7 @@ class WeatherDetailsActivity : ComponentActivity() {
             initializer {
 
                 WeatherViewModel(
+
                     city = city,
 
                     saveCity = { validCity ->
@@ -55,7 +73,11 @@ class WeatherDetailsActivity : ComponentActivity() {
                         )
                     },
 
-                    networkMonitor = NetworkMonitor(appContext)
+                    networkMonitor = NetworkMonitor(appContext),
+
+                    latitude = latitude,
+
+                    longitude = longitude
                 )
             }
         }

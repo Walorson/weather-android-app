@@ -15,13 +15,30 @@ object WeatherApi {
 
     private val API_KEY = BuildConfig.OPENWEATHER_API_KEY
 
-    suspend fun getWeather(city: String): WeatherData =
+    suspend fun getWeather(
+        city: String,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): WeatherData =
         withContext(Dispatchers.IO) {
+
+            val useLocation =
+                latitude != null && longitude != null
 
             val response = RetrofitClient.weatherService
                 .getWeather(
-                    city = city.trim(),
-                    apiKey = API_KEY
+
+                    city = if (useLocation) {
+                        null
+                    } else {
+                        city.trim()
+                    },
+
+                    apiKey = API_KEY,
+
+                    latitude = if (useLocation) latitude else null,
+
+                    longitude = if (useLocation) longitude else null
                 )
 
             if (!response.isSuccessful) {
