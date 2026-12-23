@@ -26,13 +26,13 @@ class WeatherViewModel(
     private val networkMonitor: NetworkMonitor,
     private val latitude: Double? = null,
     private val longitude: Double? = null,
-    private val onWeatherChanged: (WeatherData, WeatherData) -> Unit
+    private val onWeatherFetched: (WeatherData?, WeatherData) -> Unit
 ) : ViewModel() {
 
     companion object {
 
         // 5 minut w milisekundach
-        private const val REFRESH_INTERVAL = 5 * 60 * 1000L
+        private const val REFRESH_INTERVAL = 15 * 60 * 1000L
 
         // Minimalny czas animacji odświeżania
         private const val MIN_REFRESH_DURATION = 1000L
@@ -245,6 +245,7 @@ class WeatherViewModel(
             )
 
             if (!useLocation) {
+
                 saveCity(city.trim())
             }
 
@@ -255,19 +256,11 @@ class WeatherViewModel(
                 refreshError = null
             )
 
-            if (previousState != null) {
-
-                val oldWeather = previousState.weather
-
-                if (oldWeather.conditionId != weather.conditionId) {
-
-                    onWeatherChanged(
-                        oldWeather,
-                        weather
-                    )
-                }
-            }
-
+            // Przekazanie danych do mechanizmu powiadomień
+            onWeatherFetched(
+                previousState?.weather,
+                weather
+            )
         } catch (e: WeatherApiException) {
 
             if (

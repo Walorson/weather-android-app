@@ -260,7 +260,7 @@ fun WeatherScreen(activity: ComponentActivity) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    NotificationPermissionButton()
+                    NotificationPermissionButton(activity = activity)
                 }
             }
         }

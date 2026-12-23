@@ -79,13 +79,39 @@ class WeatherDetailsActivity : ComponentActivity() {
 
                     longitude = longitude,
 
-                    onWeatherChanged = { oldWeather, newWeather ->
+                    onWeatherFetched = { oldWeather, newWeather ->
 
-                        WeatherNotifications.showWeatherChange(
-                            context = appContext,
-                            oldWeather = oldWeather,
-                            newWeather = newWeather
-                        )
+                        if (latitude == null || longitude == null) {
+
+                            // Zapis danych dla monitorowanego miasta
+                            WeatherAlertStore.record(
+                                context = appContext,
+                                requestedCity = city.trim(),
+                                weather = newWeather
+                            )
+
+                            // Zaplanowanie pracy, jeśli jeszcze jej nie ma
+                            WeatherBackground.sync(appContext)
+
+                        } else {
+
+                            // Pogoda według lokalizacji:
+                            // powiadomienia podczas korzystania z ekranu
+                            if (oldWeather != null &&
+                                WeatherBackground.isEnabled(appContext) &&
+                                WeatherChangeDetector.hasSignificantChange(
+                                    oldWeather,
+                                    newWeather
+                                )
+                            ) {
+
+                                WeatherNotifications.showWeatherChange(
+                                    appContext,
+                                    oldWeather,
+                                    newWeather
+                                )
+                            }
+                        }
                     }
                 )
             }

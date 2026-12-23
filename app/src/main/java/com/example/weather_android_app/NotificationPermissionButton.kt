@@ -4,25 +4,51 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 @Composable
-fun NotificationPermissionButton() {
+fun NotificationPermissionButton(
+    activity: ComponentActivity
+) {
 
-    val context = LocalContext.current
+    var enabled by remember {
+
+        mutableStateOf(
+            WeatherBackground.isEnabled(activity)
+        )
+    }
+
+    var systemAllowed by remember {
+
+        mutableStateOf(
+            WeatherNotifications.canSendNotifications(activity)
+        )
+    }
+
+    fun setEnabled(value: Boolean) {
+
+        enabled = value
+
+        WeatherBackground.setEnabled(
+            activity,
+            value
+        )
+    }
 
     fun openNotificationSettings() {
 
@@ -36,7 +62,7 @@ fun NotificationPermissionButton() {
 
                 putExtra(
                     Settings.EXTRA_APP_PACKAGE,
-                    context.packageName
+                    activity.packageName
                 )
             }
 
@@ -44,98 +70,139 @@ fun NotificationPermissionButton() {
 
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse(
-                    "package:${context.packageName}"
-                )
+                Uri.parse("package:${activity.packageName}")
             )
         }
 
-        context.startActivity(intent)
+        activity.startActivity(intent)
     }
 
-    // Osobny launcher uprawnienia do powiadomień
+    // Osobne uprawnienie do powiadomień
     val permissionLauncher =
         rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
+
+            ActivityResultContracts.RequestPermission()
+
         ) { granted ->
 
-            if (granted) {
+            systemAllowed =
+                WeatherNotifications.canSendNotifications(activity)
 
-                Toast.makeText(
-                    context,
-                    "Powiadomienia zostały włączone.",
-                    Toast.LENGTH_SHORT
-                ).show()
+            setEnabled(granted && systemAllowed)
+        }
 
-            } else {
+    // Sprawdzenie ustawień po powrocie do aplikacji
+    DisposableEffect(activity) {
 
-                Toast.makeText(
-                    context,
-                    "Powiadomienia pozostają wyłączone.",
-                    Toast.LENGTH_SHORT
-                ).show()
+        val observer = LifecycleEventObserver { _, event ->
+
+            if (event == Lifecycle.Event.ON_RESUME) {
+
+                systemAllowed =
+                    WeatherNotifications.canSendNotifications(
+                        activity
+                    )
+
+                enabled = WeatherBackground.isEnabled(
+                    activity
+                )
+
+                WeatherBackground.sync(activity)
             }
         }
 
+        activity.lifecycle.addObserver(observer)
+
+        onDispose {
+
+            activity.lifecycle.removeObserver(observer)
+        }
+    }
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.fillMaxWidth()
     ) {
 
-        OutlinedButton(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
 
-            onClick = {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
 
-                when {
+                Text(
+                    text = "Powiadomienia pogodowe",
+                    fontSize = 16.sp,
+                    color = Color(0xFF124477)
+                )
+            }
 
-                    WeatherNotifications
-                        .canSendNotifications(context) -> {
+            Switch(
 
-                        Toast.makeText(
-                            context,
-                            "Powiadomienia są już włączone.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                checked = enabled && systemAllowed,
 
-                    Build.VERSION.SDK_INT >=
-                            Build.VERSION_CODES.TIRAMISU -> {
+                onCheckedChange = { checked ->
+
+                    if (!checked) {
+
+                        // Anulowanie zaplanowanej pracy
+                        setEnabled(false)
+
+                    } else if (
+                        WeatherNotifications
+                            .canSendNotifications(activity)
+                    ) {
+
+                        // Zaplanowanie pracy
+                        setEnabled(true)
+
+                    } else if (
+                        Build.VERSION.SDK_INT >=
+                        Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            activity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
 
                         permissionLauncher.launch(
                             Manifest.permission.POST_NOTIFICATIONS
                         )
-                    }
 
-                    else -> {
+                    } else {
 
                         openNotificationSettings()
                     }
                 }
-            },
-
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-
-            shape = RoundedCornerShape(16.dp),
-
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = Color(0xFF1976D2)
             )
+        }
 
-        ) {
+        if (enabled && !systemAllowed) {
 
             Text(
-                text = "Włącz powiadomienia",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
+                text = "Powiadomienia są zablokowane w systemie.",
+                fontSize = 12.sp,
+                color = Color(0xFFB3261E)
             )
+
+            TextButton(
+                onClick = {
+                    setEnabled(false)
+                }
+            ) {
+                Text("Wyłącz monitorowanie pogody")
+            }
         }
 
         TextButton(
             onClick = {
                 openNotificationSettings()
-            }
+            },
+            modifier = Modifier.align(
+                Alignment.CenterHorizontally
+            )
         ) {
 
             Text("Ustawienia powiadomień")

@@ -48,9 +48,7 @@ object WeatherNotifications {
     // Sprawdzenie uprawnień
     fun canSendNotifications(context: Context): Boolean {
 
-        if (Build.VERSION.SDK_INT >=
-            Build.VERSION_CODES.TIRAMISU
-        ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 
             val permission = ContextCompat.checkSelfPermission(
                 context,
@@ -62,9 +60,31 @@ object WeatherNotifications {
             }
         }
 
-        return NotificationManagerCompat
-            .from(context)
-            .areNotificationsEnabled()
+        if (!NotificationManagerCompat
+                .from(context)
+                .areNotificationsEnabled()
+        ) {
+            return false
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
+            val manager = context.getSystemService(
+                NotificationManager::class.java
+            )
+
+            val channel = manager.getNotificationChannel(
+                CHANNEL_ID
+            ) ?: return false
+
+            if (channel.importance ==
+                NotificationManager.IMPORTANCE_NONE
+            ) {
+                return false
+            }
+        }
+
+        return true
     }
 
     // Powiadomienie o zmianie pogody
@@ -78,7 +98,11 @@ object WeatherNotifications {
         if (!canSendNotifications(context)) return
 
         // Zabezpieczenie przed powiadomieniem bez zmiany
-        if (oldWeather.conditionId == newWeather.conditionId) {
+        if (!WeatherChangeDetector.hasSignificantChange(
+                oldWeather,
+                newWeather
+            )
+        ) {
             return
         }
 
@@ -102,9 +126,8 @@ object WeatherNotifications {
         )
 
         val message =
-            "${oldWeather.description} → " +
-                    "${newWeather.description}\n" +
-                    "Aktualna temperatura: " +
+            "${oldWeather.description} → ${newWeather.description}\n" +
+                    "Temperatura: ${oldWeather.temperature.roundToInt()}°C → " +
                     "${newWeather.temperature.roundToInt()}°C"
 
         // Budowanie powiadomienia
