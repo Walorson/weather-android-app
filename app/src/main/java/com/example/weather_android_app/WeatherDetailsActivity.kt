@@ -77,7 +77,16 @@ class WeatherDetailsActivity : ComponentActivity() {
 
                     latitude = latitude,
 
-                    longitude = longitude
+                    longitude = longitude,
+
+                    onWeatherChanged = { oldWeather, newWeather ->
+
+                        WeatherNotifications.showWeatherChange(
+                            context = appContext,
+                            oldWeather = oldWeather,
+                            newWeather = newWeather
+                        )
+                    }
                 )
             }
         }

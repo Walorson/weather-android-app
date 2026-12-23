@@ -257,6 +257,10 @@ fun WeatherScreen(activity: ComponentActivity) {
                             weatherLauncher.launch(intent)
                         }
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    NotificationPermissionButton()
                 }
             }
         }

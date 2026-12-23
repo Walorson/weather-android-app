@@ -8,5 +8,6 @@ data class WeatherData(
     val humidity: Int,
     val pressure: Int,
     val windSpeed: Double,
-    val icon: String
+    val icon: String,
+    val conditionId: Int
 )

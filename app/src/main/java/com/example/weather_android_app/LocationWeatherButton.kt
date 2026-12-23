@@ -253,14 +253,6 @@ fun LocationWeatherButton(
 
     Spacer(modifier = Modifier.height(6.dp))
 
-    Text(
-        text = "Po wyrażeniu zgody współrzędne zostaną " +
-                "przesłane do OpenWeather w celu pobrania pogody.",
-        fontSize = 12.sp,
-        color = Color(0xFF427BA9),
-        textAlign = TextAlign.Center
-    )
-
     // Wyjaśnienie po pierwszej odmowie
     if (showRationale) {
 

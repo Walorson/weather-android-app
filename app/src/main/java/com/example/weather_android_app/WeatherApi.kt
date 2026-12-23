@@ -91,7 +91,9 @@ object WeatherApi {
 
                 windSpeed = body.wind.speed * 3.6,
 
-                icon = condition.icon
+                icon = condition.icon,
+
+                conditionId = condition.id
             )
         }
 }

@@ -25,7 +25,8 @@ class WeatherViewModel(
     private val saveCity: (String) -> Unit,
     private val networkMonitor: NetworkMonitor,
     private val latitude: Double? = null,
-    private val longitude: Double? = null
+    private val longitude: Double? = null,
+    private val onWeatherChanged: (WeatherData, WeatherData) -> Unit
 ) : ViewModel() {
 
     companion object {
@@ -253,6 +254,19 @@ class WeatherViewModel(
                 isRefreshing = false,
                 refreshError = null
             )
+
+            if (previousState != null) {
+
+                val oldWeather = previousState.weather
+
+                if (oldWeather.conditionId != weather.conditionId) {
+
+                    onWeatherChanged(
+                        oldWeather,
+                        weather
+                    )
+                }
+            }
 
         } catch (e: WeatherApiException) {
 

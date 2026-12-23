@@ -15,6 +15,8 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        WeatherNotifications.createChannel(this)
+
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
